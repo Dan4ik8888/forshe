@@ -1,4 +1,4 @@
-import { useImperativeHandle, forwardRef, useState, useEffect } from 'react';
+import { useImperativeHandle, forwardRef, useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, Mail, Sparkles } from 'lucide-react';
 

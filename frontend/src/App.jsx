@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useInvitationStore } from './stores/invitationStore';
 import Page1Invitation from './pages/Page1Invitation';
@@ -9,6 +9,17 @@ import Page4Celebration from './pages/Page4Celebration';
 import LoadingScreen from './components/LoadingScreen';
 import FloatingHearts from './components/FloatingHearts';
 import StepIndicator from './components/StepIndicator';
+
+function InvitationLayout({ currentStep }) {
+  return (
+    <>
+      <StepIndicator currentStep={currentStep} totalSteps={4} />
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 py-8">
+        <Outlet />
+      </main>
+    </>
+  );
+}
 
 function App() {
   const { invitation, currentStep, fetchInvitation, reset } = useInvitationStore();
@@ -44,19 +55,12 @@ function App() {
           className="w-full"
         >
           <Routes>
-            <Route path="/invite/:id" element={
-              <>
-                <StepIndicator currentStep={currentStep} totalSteps={4} />
-                <main className="flex-1 w-full max-w-3xl mx-auto px-4 py-8">
-                  <Routes>
-                    <Route index element={<Page1Invitation />} />
-                    <Route path="step/2" element={<Page2Checklist />} />
-                    <Route path="step/3" element={<Page3DateTimeLocation />} />
-                    <Route path="step/4" element={<Page4Celebration />} />
-                  </Routes>
-                </main>
-              </>
-            } />
+            <Route path="/invite/:id" element={<InvitationLayout currentStep={currentStep} />}>
+              <Route index element={<Page1Invitation />} />
+              <Route path="step/2" element={<Page2Checklist />} />
+              <Route path="step/3" element={<Page3DateTimeLocation />} />
+              <Route path="step/4" element={<Page4Celebration />} />
+            </Route>
             <Route path="/create" element={<Page1Invitation />} />
             <Route path="/" element={<Navigate to="/create" replace />} />
             <Route path="*" element={<Navigate to="/create" replace />} />
