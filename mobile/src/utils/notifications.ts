@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import React, { useEffect } from 'react';
 import { useInvitationStore } from '../store/invitationStore';
 
 export async function registerForPushNotifications(): Promise<string | null> {

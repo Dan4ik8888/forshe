@@ -3,6 +3,12 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io, Socket } from 'socket.io-client';
 
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  required: boolean;
+}
+
 export interface Invitation {
   id: string;
   senderName: string;
@@ -44,6 +50,50 @@ export interface Notification {
 }
 
 const API_URL = __DEV__ ? 'http://10.0.2.2:3000' : 'https://your-domain.com';
+const CREATED_INVITATION_IDS_KEY = 'romantic-date-created-invitation-ids';
+const OWNER_CREDENTIALS_KEY = 'romantic-date-owner-credentials';
+
+async function getCreatedInvitationIds(): Promise<string[]> {
+  const storedIds = await AsyncStorage.getItem(CREATED_INVITATION_IDS_KEY);
+  if (!storedIds) return [];
+
+  const ids: unknown = JSON.parse(storedIds);
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
+    throw new Error('Stored invitation list is invalid');
+  }
+  return [...new Set(ids)];
+}
+
+async function getOwnerCredentials(): Promise<Record<string, string>> {
+  const storedCredentials = await AsyncStorage.getItem(OWNER_CREDENTIALS_KEY);
+  if (!storedCredentials) return {};
+
+  const parsed: unknown = JSON.parse(storedCredentials);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Stored invitation owner credentials are invalid');
+  }
+
+  const credentials: Record<string, string> = {};
+  for (const [invitationId, credential] of Object.entries(parsed)) {
+    if (typeof credential !== 'string' || credential.length === 0) {
+      throw new Error('Stored invitation owner credentials are invalid');
+    }
+    credentials[invitationId] = credential;
+  }
+  return credentials;
+}
+
+async function registerOwnerPushToken(invitationId: string, credential: string, token: string) {
+  const response = await fetch(`${API_URL}/api/notifications/owner/${encodeURIComponent(invitationId)}/subscribe`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Invitation-Owner-Credential': credential,
+    },
+    body: JSON.stringify({ expoPushToken: token }),
+  });
+  if (!response.ok) throw new Error(`Failed to bind push token for invitation ${invitationId}`);
+}
 
 interface StoreState {
   // State
@@ -80,6 +130,8 @@ interface StoreState {
 
   // API
   fetchInvitation: (id: string) => Promise<Invitation>;
+  fetchInvitations: () => Promise<void>;
+  rememberCreatedInvitation: (invitation: Invitation, ownerCredential: string) => Promise<void>;
   updateInvitationStep: (id: string, step: number, responses: Responses) => Promise<void>;
   declineInvitation: (id: string) => Promise<void>;
   fetchLocations: () => Promise<void>;
@@ -95,13 +147,7 @@ interface StoreState {
   canProceedFromStep2: () => boolean;
   canProceedFromStep3: () => boolean;
 
-  reset: () => void;
-}
-
-export interface ChecklistItem {
-  id: string;
-  text: string;
-  required: boolean;
+  reset: () => Promise<void>;
 }
 
 const defaultChecklistItems: ChecklistItem[] = [
@@ -313,14 +359,37 @@ export const useInvitationStore = create<StoreState>()(
       fetchInvitations: async () => {
         set({ loading: true, error: null });
         try {
-          const response = await fetch(`${API_URL}/api/invitations`);
-          if (!response.ok) throw new Error('Failed to fetch invitations');
-          const data = await response.json();
-          set({ invitations: data.invitations, loading: false });
+          const ids = await getCreatedInvitationIds();
+          const invitations = await Promise.all(ids.map(async (id) => {
+            const response = await fetch(`${API_URL}/api/invitations/${encodeURIComponent(id)}`);
+            if (response.status === 404) return null;
+            if (!response.ok) throw new Error(`Failed to fetch invitation ${id}`);
+            const data = await response.json();
+            return data.invitation as Invitation;
+          }));
+          set({
+            invitations: invitations.filter((invitation): invitation is Invitation => invitation !== null),
+            loading: false,
+          });
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Failed to fetch invitations';
           set({ error: message, loading: false });
         }
+      },
+
+      rememberCreatedInvitation: async (invitation, ownerCredential) => {
+        if (!ownerCredential) throw new Error('Invitation owner credential is missing');
+        const ids = await getCreatedInvitationIds();
+        const credentials = await getOwnerCredentials();
+        credentials[invitation.id] = ownerCredential;
+        const updatedIds = ids.includes(invitation.id) ? ids : [...ids, invitation.id];
+        await AsyncStorage.multiSet([
+          [CREATED_INVITATION_IDS_KEY, JSON.stringify(updatedIds)],
+          [OWNER_CREDENTIALS_KEY, JSON.stringify(credentials)],
+        ]);
+        set((state) => ({
+          invitations: [invitation, ...state.invitations.filter((item) => item.id !== invitation.id)],
+        }));
       },
 
       fetchLocations: async () => {
@@ -336,18 +405,15 @@ export const useInvitationStore = create<StoreState>()(
 
       registerPushToken: async (token) => {
         try {
-          const response = await fetch(`${API_URL}/api/notifications/subscribe`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              endpoint: token,
-              keys: { p256dh: '', auth: '' }, // Will be filled by expo-notifications
-            }),
-          });
-          if (!response.ok) throw new Error('Failed to register token');
           set({ pushToken: token });
+          const credentials = await getOwnerCredentials();
+          await Promise.all(Object.entries(credentials).map(([invitationId, credential]) =>
+            registerOwnerPushToken(invitationId, credential, token)
+          ));
         } catch (error) {
-          console.error('Error registering push token:', error);
+          const message = error instanceof Error ? error.message : 'Failed to register push token';
+          set({ error: message });
+          throw error;
         }
       },
 
@@ -376,12 +442,16 @@ export const useInvitationStore = create<StoreState>()(
         return !!(responses.dateTime && (responses.location || responses.customLocation));
       },
 
-      reset: () => set({
-        invitation: null,
-        currentStep: 1,
-        responses: {},
-        error: null,
-      }),
+      reset: async () => {
+        set({
+          invitation: null,
+          invitations: [],
+          currentStep: 1,
+          responses: {},
+          error: null,
+        });
+        await AsyncStorage.multiRemove([CREATED_INVITATION_IDS_KEY, OWNER_CREDENTIALS_KEY]);
+      },
     }),
     {
       name: 'romantic-invitation-storage',

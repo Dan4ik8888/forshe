@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, SafeAreaView, Switch, Alert, Platform, Linking } from 'react-native';
-import LinearGradient from 'expo-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 
 import { useInvitationStore } from '../store/invitationStore';
+import { registerForPushNotifications } from '../utils/notifications';
 import { Colors, Spacing, Typography, BorderRadius, Shadows } from '../constants/theme';
 import FloatingHearts from '../components/FloatingHearts';
 
 export default function SettingsScreen() {
-  const { pushToken, registerPushToken, reset } = useInvitationStore();
+  const { registerPushToken, reset } = useInvitationStore();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [hapticsEnabled, setHapticsEnabled] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -36,8 +37,15 @@ export default function SettingsScreen() {
       if (status === 'granted') {
         const token = await registerForPushNotifications();
         if (token) {
-          setNotificationsEnabled(true);
-          setPermissionStatus('granted');
+          try {
+            await registerPushToken(token);
+            setNotificationsEnabled(true);
+            setPermissionStatus('granted');
+          } catch (error) {
+            console.error('Unable to register owner push token:', error);
+            setNotificationsEnabled(false);
+            Alert.alert('Ошибка', 'Не удалось подключить push-уведомления к приглашению владельца.');
+          }
         } else {
           setNotificationsEnabled(false);
           Alert.alert('Ошибка', 'Не удалось получить токен уведомлений');
@@ -70,10 +78,15 @@ export default function SettingsScreen() {
         {
           text: 'Сбросить',
           style: 'destructive',
-          onPress: () => {
+          onPress: async () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            reset();
-            Alert.alert('Готово', 'Все данные сброшены');
+            try {
+              await reset();
+              Alert.alert('Готово', 'Все данные сброшены');
+            } catch (error) {
+              console.error('Unable to clear local invitation list:', error);
+              Alert.alert('Ошибка', 'Не удалось очистить список приглашений на устройстве');
+            }
           },
         },
       ]
@@ -274,8 +287,6 @@ export default function SettingsScreen() {
     </SafeAreaView>
   );
 }
-
-import { registerForPushNotifications } from '../utils/notifications';
 
 const styles = StyleSheet.create({
   container: {

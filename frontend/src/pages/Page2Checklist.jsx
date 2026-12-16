@@ -69,7 +69,7 @@ export default function Page2Checklist() {
     if (invitation) {
       await updateInvitationStep(invitation.id, 3, responses);
     }
-    navigate('/invite/:id/step/3', { replace: true });
+    navigate(`/invite/${invitation.id}/step/3`, { replace: true });
   };
 
   // Scroll animation trigger

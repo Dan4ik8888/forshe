@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, Text, ScrollView, SafeAreaView, TouchableOpacity, Animated, Easing, Dimensions, KeyboardAvoidingView, Platform, TextInput, Modal } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import LinearGradient from 'expo-linear-gradient';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View, Text, ScrollView, SafeAreaView, TouchableOpacity, Animated, Easing, Dimensions, KeyboardAvoidingView, Platform, TextInput, Modal, Alert } from 'react-native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 
 import { useInvitationStore } from '../store/invitationStore';
+import { RootStackParamList } from '../navigation/types';
 import { Colors, Spacing, Typography, Shadows, BorderRadius, Animation } from '../constants/theme';
 import FloatingHearts from '../components/FloatingHearts';
 import StepIndicator from '../components/StepIndicator';
@@ -19,8 +21,8 @@ import CelebrationView from '../components/CelebrationView';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function InvitationScreen() {
-  const navigation = useNavigation();
-  const route = useRoute();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'Invitation'>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'Invitation'>>();
   const {
     invitation,
     currentStep,
@@ -28,6 +30,9 @@ export default function InvitationScreen() {
     checklistItems,
     locations,
     setInvitation,
+    rememberCreatedInvitation,
+    pushToken,
+    registerPushToken,
     setCurrentStep,
     updateResponse,
     toggleChecklistItem,
@@ -104,6 +109,25 @@ export default function InvitationScreen() {
 
       const data = await response.json();
       setInvitation(data.invitation);
+      let ownerCredentialSaved = false;
+      try {
+        await rememberCreatedInvitation(data.invitation, data.ownerCredential);
+        ownerCredentialSaved = true;
+      } catch (storageError) {
+        console.error('Unable to save invitation to this device:', storageError);
+        Alert.alert(
+          'Приглашение создано',
+          'Не удалось сохранить приглашение и ключ владельца на этом устройстве. Push-уведомления для него не будут работать.'
+        );
+      }
+      if (ownerCredentialSaved && pushToken) {
+        try {
+          await registerPushToken(pushToken);
+        } catch (pushError) {
+          console.error('Unable to bind owner push token:', pushError);
+          Alert.alert('Приглашение создано', 'Не удалось подключить push-уведомления на этом устройстве.');
+        }
+      }
       connectSocket(data.invitation.id);
       navigation.navigate('Invitation', { mode: 'view', invitationId: data.invitation.id });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -261,25 +285,26 @@ export default function InvitationScreen() {
           </Text>
         </LinearGradient>
       </TouchableOpacity>
-    )
+    </View>
   );
 
   const renderStep3 = () => (
     <View style={styles.stepContainer}>
       <DateTimePicker
-        selectedDateTime={responses.dateTime}
+        selectedDateTime={responses.dateTime ?? null}
         onChange={setDateTime}
         minDate={new Date()}
+        maxDate={new Date(new Date().getFullYear() + 1, 11, 31)}
       />
 
       <View style={styles.sectionDivider} />
 
       <LocationSelector
         locations={locations}
-        selectedLocation={responses.location}
+        selectedLocation={responses.location ?? null}
         onSelect={handleLocationSelect}
       />
-    )
+    </View>
   );
 
   const renderStep4 = () => (
@@ -334,7 +359,7 @@ function CreateInvitationForm({ formData, setFormData, errors, isCreating, onSub
   return (
     <View style={styles.stepContainer}>
       <Animated.View
-        style={[styles.formCard, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}
+        style={[styles.formCard, { opacity: fadeAnim.current, transform: [{ translateY: slideAnim.current }] }]}
       >
         <View style={styles.formIcon}>
           <Text style={styles.formEmoji}>💌</Text>
@@ -346,7 +371,7 @@ function CreateInvitationForm({ formData, setFormData, errors, isCreating, onSub
           <FormField
             label="Твое имя *"
             value={formData.senderName}
-            onChangeText={(text) => setFormData({ ...formData, senderName: text })}
+            onChangeText={(text: string) => setFormData({ ...formData, senderName: text })}
             error={errors.senderName}
             placeholder="Например: Алексей"
             autoCapitalize="words"
@@ -354,7 +379,7 @@ function CreateInvitationForm({ formData, setFormData, errors, isCreating, onSub
           <FormField
             label="Имя получателя *"
             value={formData.recipientName}
-            onChangeText={(text) => setFormData({ ...formData, recipientName: text })}
+            onChangeText={(text: string) => setFormData({ ...formData, recipientName: text })}
             error={errors.recipientName}
             placeholder="Например: Мария"
             autoCapitalize="words"
@@ -362,7 +387,7 @@ function CreateInvitationForm({ formData, setFormData, errors, isCreating, onSub
           <FormField
             label="Сообщение"
             value={formData.message}
-            onChangeText={(text) => setFormData({ ...formData, message: text })}
+            onChangeText={(text: string) => setFormData({ ...formData, message: text })}
             placeholder="Хочу пригласить тебя на свидание! ❤️"
             multiline
             numberOfLines={4}
@@ -406,7 +431,7 @@ function FormField({ label, value, onChangeText, error, placeholder, multiline, 
         multiline={multiline}
         numberOfLines={numberOfLines}
         autoCapitalize={autoCapitalize}
-        autoCompleteType="name"
+        autoComplete="name"
       />
       {error && <Text style={styles.fieldError}>{error}</Text>}
     </View>

@@ -1,11 +1,10 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, Sparkles, Calendar, MapPin, Clock, CheckCircle2, ArrowRight, Music, RefreshCw, Share2, Download } from 'lucide-react';
+import { Heart, Sparkles, Calendar, MapPin, Clock, ArrowRight, Music, RefreshCw, Share2, Download } from 'lucide-react';
 
 export default function CelebrationUI({
   invitation,
   responses,
   showDetails,
-  notificationSent,
   formatDate,
   formatTime,
   onRestart,
@@ -134,32 +133,22 @@ export default function CelebrationUI({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.4 }}
                 className={`p-4 rounded-2xl flex items-center gap-3 ${
-                  notificationSent
-                    ? 'bg-gradient-to-r from-romantic-mint/20 to-romantic-cream/20 border border-romantic-mint/30'
-                    : 'bg-gradient-to-r from-romantic-cream/20 to-romantic-pink/20 border border-romantic-pink/30'
+                  'bg-gradient-to-r from-romantic-cream/20 to-romantic-pink/20 border border-romantic-pink/30'
                 }`}
               >
                 <motion.div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                    notificationSent
-                      ? 'bg-gradient-to-br from-romantic-mint to-romantic-cream'
-                      : 'bg-gradient-to-br from-romantic-pink to-romantic-pinkDark'
+                    'bg-gradient-to-br from-romantic-pink to-romantic-pinkDark'
                   }`}
-                  animate={{ scale: notificationSent ? [1, 1.2, 1] : 1 }}
-                  transition={{ duration: notificationSent ? 1.5 : 0, repeat: Infinity }}
                 >
-                  {notificationSent ? (
-                    <CheckCircle2 className="w-6 h-6 text-white" />
-                  ) : (
-                    <Sparkles className="w-6 h-6 text-white animate-pulse" />
-                  )}
+                  <Sparkles className="w-6 h-6 text-white" />
                 </motion.div>
                 <div>
                   <p className="font-medium text-romantic-text">
-                    {notificationSent ? 'Уведомление отправлено! 📱' : 'Отправка уведомления...'}
+                    Приглашение принято!
                   </p>
                   <p className="text-sm text-romantic-textLight">
-                    {senderName} получит пуш-уведомление на телефон
+                    Push-уведомление придёт владельцу, если его устройство привязано.
                   </p>
                 </div>
               </motion.div>

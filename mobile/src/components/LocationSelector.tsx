@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing, ScrollView } from 'react-native';
-import LinearGradient from 'expo-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
 import { Location } from '../store/invitationStore';
@@ -16,9 +16,10 @@ const CATEGORY_ICONS = {
   romantic: '💖',
   other: '✨',
 };
+type LocationCategory = keyof typeof CATEGORY_ICONS;
 
 export default function LocationSelector({ locations, selectedLocation, onSelect }: Props) {
-  const [expandedCategories, setExpandedCategories] = useState({
+  const [expandedCategories, setExpandedCategories] = useState<Record<LocationCategory, boolean>>({
     romantic: true,
     other: false,
   });
@@ -27,7 +28,7 @@ export default function LocationSelector({ locations, selectedLocation, onSelect
   const otherLocations = locations.filter(l => !l.romantic && l.id !== 'custom');
   const customLocation = locations.find(l => l.id === 'custom');
 
-  const toggleCategory = (category: string) => {
+  const toggleCategory = (category: LocationCategory) => {
     Haptics.selectionAsync();
     setExpandedCategories(prev => ({ ...prev, [category]: !prev[category] }));
   };
@@ -94,9 +95,9 @@ export default function LocationSelector({ locations, selectedLocation, onSelect
     );
   };
 
-  const renderCategory = (category: string, items: Location[], title: string, icon: string) => {
+  const renderCategory = (category: LocationCategory, items: Location[], title: string, icon: string) => {
     if (items.length === 0) return null;
-    const isExpanded = expandedCategories[category as keyof typeof expandedCategories];
+    const isExpanded = expandedCategories[category];
 
     return (
       <View key={category} style={styles.categoryContainer}>

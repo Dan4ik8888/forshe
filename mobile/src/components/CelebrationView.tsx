@@ -1,8 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing, Dimensions, ScrollView, Image } from 'react-native';
-import LinearGradient from 'expo-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import LottieView from 'lottie-react-native';
 import * as Haptics from 'expo-haptics';
 
 import { Invitation } from '../store/invitationStore';
@@ -19,7 +18,6 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export default function CelebrationView({ invitation, responses, onRestart }: Props) {
   const [showDetails, setShowDetails] = useState(false);
-  const [notificationSent, setNotificationSent] = useState(false);
 
   // Animations
   const heartScale = useRef(new Animated.Value(0)).current;
@@ -79,14 +77,7 @@ export default function CelebrationView({ invitation, responses, onRestart }: Pr
       setShowDetails(true);
     }, 2000);
 
-    // Send notification
-    sendNotification();
   }, []);
-
-  const sendNotification = async () => {
-    // In real app, this would trigger the backend notification
-    setNotificationSent(true);
-  };
 
   const formatDate = (dateTime: string) => {
     if (!dateTime) return '';
@@ -150,7 +141,7 @@ export default function CelebrationView({ invitation, responses, onRestart }: Pr
               {
                 opacity: heartScale.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }),
                 transform: [{ scale: heartScale.interpolate({ inputRange: [0, 1], outputRange: [0.5, 2] }) }],
-              ],
+              },
             ]}
           />
           <Animated.View
@@ -159,7 +150,7 @@ export default function CelebrationView({ invitation, responses, onRestart }: Pr
               {
                 opacity: heartScale.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0] }),
                 transform: [{ scale: heartScale.interpolate({ inputRange: [0, 1], outputRange: [0.3, 2.5] }) }],
-              ],
+              },
             ]}
           />
         </Animated.View>
@@ -226,27 +217,16 @@ export default function CelebrationView({ invitation, responses, onRestart }: Pr
               </View>
 
               {/* Notification status */}
-              <View style={[
-                styles.notificationCard,
-                notificationSent ? styles.notificationSent : styles.notificationPending,
-              ]}>
-                <View style={[
-                  styles.notificationIcon,
-                  notificationSent ? styles.notificationIconSent : styles.notificationIconPending,
-                ]}>
-                  <Text style={styles.notificationIconText}>
-                    {notificationSent ? '✓' : '📱'}
-                  </Text>
+              <View style={[styles.notificationCard, styles.notificationPending]}>
+                <View style={[styles.notificationIcon, styles.notificationIconPending]}>
+                  <Text style={styles.notificationIconText}>📱</Text>
                 </View>
                 <View>
-                  <Text style={[
-                    styles.notificationTitle,
-                    notificationSent ? styles.notificationTitleSent : styles.notificationTitlePending,
-                  ]}>
-                    {notificationSent ? 'Уведомление отправлено!' : 'Отправка уведомления...'}
+                  <Text style={[styles.notificationTitle, styles.notificationTitlePending]}>
+                    Приглашение принято!
                   </Text>
                   <Text style={styles.notificationSubtitle}>
-                    {senderName} получит пуш-уведомление на телефон
+                    Push-уведомление придёт владельцу, если его устройство привязано.
                   </Text>
                 </View>
               </View>
@@ -455,8 +435,6 @@ function DetailCard({ icon, label, value, subtitle, color }: any) {
   );
 }
 
-import { useState, useRef } from 'react';
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -658,11 +636,6 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     marginBottom: Spacing.lg,
   },
-  notificationSent: {
-    backgroundColor: Colors.mint + '15',
-    borderWidth: 1,
-    borderColor: Colors.mint + '50',
-  },
   notificationPending: {
     backgroundColor: Colors.cream + '15',
     borderWidth: 1,
@@ -675,9 +648,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  notificationIconSent: {
-    backgroundColor: Colors.mint,
-  },
   notificationIconPending: {
     backgroundColor: Colors.cream,
   },
@@ -688,9 +658,6 @@ const styles = StyleSheet.create({
     fontSize: Typography.md,
     fontWeight: '600',
     fontFamily: Typography.fontFamilyDisplay,
-  },
-  notificationTitleSent: {
-    color: Colors.mintDark,
   },
   notificationTitlePending: {
     color: Colors.pink,

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Animated, Easing, Dimensions, Platform } from 'react-native';
-import LinearGradient from 'expo-linear-gradient';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { format, addDays, startOfDay } from 'date-fns';
 import { ru } from 'date-fns/locale';
@@ -16,6 +16,15 @@ interface Props {
 
 const ITEM_HEIGHT = 50;
 const VISIBLE_ITEMS = 5;
+
+type WheelItem = number | { value: number; label: string };
+type WheelProps<T extends WheelItem> = {
+  items: T[];
+  selectedValue: number;
+  onSelect: (value: number) => void;
+  label: string;
+  renderItem?: (item: T) => string;
+};
 
 export default function DateTimePicker({ selectedDateTime, onChange, minDate, maxDate }: Props) {
   const [date, setDate] = useState<Date>(selectedDateTime ? new Date(selectedDateTime) : new Date());
@@ -66,8 +75,8 @@ export default function DateTimePicker({ selectedDateTime, onChange, minDate, ma
     Haptics.selectionAsync();
   };
 
-  const Wheel = ({ items, selectedValue, onSelect, label, renderItem }: any) => {
-    const selectedIndex = items.findIndex((item: any) =>
+  const Wheel = <T extends WheelItem,>({ items, selectedValue, onSelect, label, renderItem }: WheelProps<T>) => {
+    const selectedIndex = items.findIndex(item =>
       typeof item === 'object' ? item.value === selectedValue : item === selectedValue
     );
 
@@ -78,13 +87,8 @@ export default function DateTimePicker({ selectedDateTime, onChange, minDate, ma
           style={styles.wheel}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.wheelContent}
-          onScroll={Animated.event(
-            [{ nativeEvent: { contentOffset: { y: null } } }],
-            { useNativeDriver: false }
-          )}
-          scrollEventThrottle={16}
         >
-          {items.map((item: any, index: number) => (
+          {items.map((item, index) => (
             <TouchableOpacity
               key={typeof item === 'object' ? item.value : item}
               onPress={() => onSelect(typeof item === 'object' ? item.value : item)}

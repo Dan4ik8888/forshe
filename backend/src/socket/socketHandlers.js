@@ -1,4 +1,5 @@
 import { getInvitationById } from '../db/database.js';
+import { publicInvitation } from '../services/ownerCredentials.js';
 
 const invitationRooms = new Map();
 
@@ -24,7 +25,7 @@ export function setupSocketHandlers(io) {
           invitationId
         });
 
-        socket.emit('joined:invitation', { invitationId, invitation });
+        socket.emit('joined:invitation', { invitationId, invitation: publicInvitation(invitation) });
         console.log(`👤 ${socket.id} joined invitation ${invitationId}`);
       } catch (error) {
         console.error('Error joining invitation:', error);

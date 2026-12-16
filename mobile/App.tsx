@@ -9,6 +9,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { useInvitationStore } from './src/store/invitationStore';
+import { MainTabParamList, RootStackParamList } from './src/navigation/types';
 import { registerForPushNotifications, setupNotificationHandlers } from './src/utils/notifications';
 import HomeScreen from './src/screens/HomeScreen';
 import InvitationScreen from './src/screens/InvitationScreen';
@@ -27,8 +28,8 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const Stack = createNativeStackNavigator();
-const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<MainTabParamList>();
 
 function TabNavigator() {
   return (
@@ -99,7 +100,7 @@ function TabNavigator() {
 }
 
 export default function App() {
-  const { pushToken, registerPushToken, fetchLocations } = useInvitationStore();
+  const { registerPushToken, fetchLocations } = useInvitationStore();
 
   useEffect(() => {
     // Setup notification handlers
@@ -108,9 +109,9 @@ export default function App() {
     // Register for push notifications
     registerForPushNotifications().then((token) => {
       if (token) {
-        registerPushToken(token);
+        return registerPushToken(token);
       }
-    });
+    }).catch((error) => console.error('Unable to register owner push token:', error));
 
     // Fetch locations
     fetchLocations();
@@ -130,19 +131,14 @@ export default function App() {
             screenOptions={{
               headerStyle: {
                 backgroundColor: Colors.surface,
-                borderBottomWidth: 0,
-                elevation: 0,
-                shadowColor: Colors.pink,
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.1,
-                shadowRadius: 8,
               },
+              headerShadowVisible: false,
               headerTintColor: Colors.text,
               headerTitleStyle: {
                 fontFamily: Typography.fontFamilyDisplay,
                 fontWeight: '600',
               },
-              cardStyle: { backgroundColor: Colors.background },
+              contentStyle: { backgroundColor: Colors.background },
             }}
           >
             <Stack.Screen name="Main" component={TabNavigator} options={{ headerShown: false }} />

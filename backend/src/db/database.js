@@ -1,5 +1,5 @@
 import { promises as fs } from 'fs';
-import { join } from 'path';
+import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -20,12 +20,24 @@ async function ensureDataDir() {
 }
 
 async function readJSON(filePath, defaultValue = []) {
+  let data;
   try {
-    const data = await fs.readFile(filePath, 'utf-8');
-    return JSON.parse(data);
-  } catch {
-    return defaultValue;
+    data = await fs.readFile(filePath, 'utf-8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return defaultValue;
+    throw error;
   }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(data);
+  } catch (error) {
+    throw new Error(`Invalid JSON in ${filePath}: ${error.message}`);
+  }
+  if (!Array.isArray(parsed)) {
+    throw new Error(`Invalid JSON in ${filePath}: expected an array`);
+  }
+  return parsed;
 }
 
 async function writeJSON(filePath, data) {
@@ -94,11 +106,19 @@ export async function updateInvitation(id, updates) {
   const index = invitations.findIndex(inv => inv.id === id);
   if (index === -1) return null;
 
+  const legacyDeclinedAt = invitations[index]['responses.declinedAt'];
+  delete invitations[index]['responses.declinedAt'];
   invitations[index] = {
     ...invitations[index],
     ...updates,
     updatedAt: new Date().toISOString()
   };
+  if (legacyDeclinedAt && !invitations[index].responses?.declinedAt) {
+    invitations[index].responses = {
+      ...(invitations[index].responses || {}),
+      declinedAt: legacyDeclinedAt
+    };
+  }
   await writeJSON(INVITATIONS_FILE, invitations);
   return invitations[index];
 }
@@ -175,19 +195,27 @@ export async function getSubscriptions() {
   return readJSON(SUBSCRIPTIONS_FILE);
 }
 
-export async function addSubscription(subscription) {
+export async function setOwnerSubscription(invitationId, subscription) {
   const subscriptions = await getSubscriptions();
-  const existing = subscriptions.find(s => s.endpoint === subscription.endpoint);
-  if (existing) return existing;
+  const existing = subscriptions.find(s => s.invitationId === invitationId);
 
-  const newSub = {
-    id: crypto.randomUUID(),
+  const ownerSubscription = {
+    id: existing?.id || crypto.randomUUID(),
+    invitationId,
     ...subscription,
-    createdAt: new Date().toISOString()
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString()
   };
-  subscriptions.push(newSub);
-  await writeJSON(SUBSCRIPTIONS_FILE, subscriptions);
-  return newSub;
+  const updatedSubscriptions = subscriptions.filter(s => s.invitationId !== invitationId);
+  updatedSubscriptions.push(ownerSubscription);
+  await writeJSON(SUBSCRIPTIONS_FILE, updatedSubscriptions);
+  return ownerSubscription;
+}
+
+export async function removeOwnerSubscription(invitationId) {
+  const subscriptions = await getSubscriptions();
+  const filtered = subscriptions.filter(s => s.invitationId !== invitationId);
+  await writeJSON(SUBSCRIPTIONS_FILE, filtered);
 }
 
 export async function removeSubscription(endpoint) {

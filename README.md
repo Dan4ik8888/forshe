@@ -98,27 +98,25 @@ curl -fsSL https://raw.githubusercontent.com/your-repo/romantic-date/main/deploy
    # Add keys to .env
    ```
 
-4. **Deploy with Docker**
+4. **Setup SSL (Let's Encrypt)**
+   ```bash
+   sudo apt install certbot
+   sudo certbot certonly --standalone --non-interactive --agree-tos \
+     --email admin@your-domain.com -d your-domain.com -d www.your-domain.com
+   sudo mkdir -p /etc/nginx/ssl
+   sudo cp /etc/letsencrypt/live/your-domain.com/fullchain.pem /etc/nginx/ssl/fullchain.pem
+   sudo cp /etc/letsencrypt/live/your-domain.com/privkey.pem /etc/nginx/ssl/privkey.pem
+   sudo chmod 644 /etc/nginx/ssl/fullchain.pem
+   sudo chmod 600 /etc/nginx/ssl/privkey.pem
+   ```
+
+5. **Deploy with Docker**
    ```bash
    docker compose -f deployment/docker-compose.yml build --no-cache
    docker compose -f deployment/docker-compose.yml up -d
    ```
 
-5. **Setup SSL (Let's Encrypt)**
-   ```bash
-   sudo apt install certbot python3-certbot-nginx
-   sudo certbot --nginx -d your-domain.com -d www.your-domain.com
-   ```
-
-6. **Configure Nginx**
-   ```bash
-   sudo cp deployment/nginx.conf /etc/nginx/sites-available/romantic-date
-   sudo sed -i "s/your-domain.com/your-domain.com/g" /etc/nginx/sites-available/romantic-date
-   sudo ln -s /etc/nginx/sites-available/romantic-date /etc/nginx/sites-enabled/
-   sudo nginx -t && sudo systemctl reload nginx
-   ```
-
-7. **Setup Systemd Service**
+6. **Setup Systemd Service**
    ```bash
    sudo cp deployment/romantic-date.service /etc/systemd/system/
    sudo systemctl daemon-reload
@@ -220,8 +218,10 @@ romantic-date-system/
 
 ### Notifications
 - `GET /api/notifications/vapid-public-key` - Get VAPID key
-- `POST /api/notifications/subscribe` - Subscribe to push
-- `POST /api/notifications/test` - Send test notification
+- `POST /api/notifications/owner/:invitationId/subscribe` - Bind a Web Push subscription or Expo token to an invitation; requires the `X-Invitation-Owner-Credential` header
+- `DELETE /api/notifications/owner/:invitationId/subscribe` - Remove that invitation's owner subscription; requires the same credential
+
+Creating an invitation returns an `ownerCredential` only in the creator's response. Keep it on that device and never add it to the invitation URL; public invitation responses omit it.
 
 ### Locations
 - `GET /api/locations` - Get all locations

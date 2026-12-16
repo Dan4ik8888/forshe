@@ -55,18 +55,16 @@ fi
 
 # Start backend
 echo -e "${GREEN}Starting backend on port 3000...${NC}"
-cd backend && npm run dev &
+(cd backend && npm run dev) &
 BACKEND_PID=$!
-cd ..
 
 # Wait for backend to start
 sleep 3
 
 # Start frontend
 echo -e "${GREEN}Starting frontend on port 5173...${NC}"
-cd frontend && npm run dev &
+(cd frontend && npm run dev) &
 FRONTEND_PID=$!
-cd ..
 
 # Function to cleanup on exit
 cleanup() {

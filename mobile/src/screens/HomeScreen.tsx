@@ -1,17 +1,24 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View, Text, ScrollView, TouchableOpacity, SafeAreaView, RefreshControl, Image } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import LinearGradient from 'expo-linear-gradient';
+import { CompositeNavigationProp } from '@react-navigation/native';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 
 import { useInvitationStore } from '../store/invitationStore';
+import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { Colors, Spacing, Typography, Shadows, BorderRadius } from '../constants/theme';
 import FloatingHearts from '../components/FloatingHearts';
 import InvitationCard from '../components/InvitationCard';
 import CreateInvitationButton from '../components/CreateInvitationButton';
 
 export default function HomeScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<CompositeNavigationProp<
+    BottomTabNavigationProp<MainTabParamList, 'Home'>,
+    NativeStackNavigationProp<RootStackParamList>
+  >>();
   const { invitations, loading, error, fetchInvitations } = useInvitationStore();
   const [refreshing, setRefreshing] = React.useState(false);
 

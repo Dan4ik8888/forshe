@@ -189,35 +189,22 @@ setup_ssl() {
 
     # Setup auto-renewal
     cat > /etc/cron.d/certbot-renew << EOF
-0 12 * * * root certbot renew --quiet --post-hook "systemctl reload nginx"
+0 12 * * * root certbot renew --quiet --deploy-hook "cp /etc/letsencrypt/live/${DOMAIN}/fullchain.pem /etc/nginx/ssl/fullchain.pem && cp /etc/letsencrypt/live/${DOMAIN}/privkey.pem /etc/nginx/ssl/privkey.pem && docker compose -f ${APP_DIR}/deployment/docker-compose.yml exec -T frontend nginx -s reload"
 EOF
 
     log_success "SSL certificates obtained"
 }
 
 configure_nginx() {
-    log_info "Configuring nginx..."
+    log_info "Preparing SSL certificates for the Docker nginx container..."
 
-    # Copy nginx config
-    cp ${APP_DIR}/deployment/nginx.conf /etc/nginx/sites-available/${APP_NAME}
-
-    # Replace domain placeholder
-    sed -i "s/your-domain.com/${DOMAIN}/g" /etc/nginx/sites-available/${APP_NAME}
-
-    # Enable site
-    ln -sf /etc/nginx/sites-available/${APP_NAME} /etc/nginx/sites-enabled/
-    rm -f /etc/nginx/sites-enabled/default
-
-    # Test config
-    nginx -t
-
-    # Create SSL directory for docker
     mkdir -p /etc/nginx/ssl
-    cp /etc/letsencrypt/live/${DOMAIN}/fullchain.pem /etc/nginx/ssl/
-    cp /etc/letsencrypt/live/${DOMAIN}/privkey.pem /etc/nginx/ssl/
-    chmod 644 /etc/nginx/ssl/*
+    cp /etc/letsencrypt/live/${DOMAIN}/fullchain.pem /etc/nginx/ssl/fullchain.pem
+    cp /etc/letsencrypt/live/${DOMAIN}/privkey.pem /etc/nginx/ssl/privkey.pem
+    chmod 644 /etc/nginx/ssl/fullchain.pem
+    chmod 600 /etc/nginx/ssl/privkey.pem
 
-    log_success "Nginx configured"
+    log_success "Docker nginx certificates prepared"
 }
 
 deploy_application() {

@@ -5,6 +5,7 @@ import { Heart, Mail, Sparkles, ArrowRight, X, Check } from 'lucide-react';
 import { useInvitationStore } from '../stores/invitationStore';
 import RunawayButton from '../components/RunawayButton';
 import EnvelopeAnimation from '../components/EnvelopeAnimation';
+import { bindOwnerPush, prepareWebPushSubscription } from '../utils/ownerPush';
 
 export default function Page1Invitation() {
   const navigate = useNavigate();
@@ -40,6 +41,13 @@ export default function Page1Invitation() {
 
     setIsCreating(true);
     try {
+      let pushSubscription = null;
+      try {
+        pushSubscription = await prepareWebPushSubscription();
+      } catch (pushError) {
+        console.warn('Owner push setup is unavailable:', pushError);
+      }
+
       const response = await fetch('/api/invitations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -49,6 +57,14 @@ export default function Page1Invitation() {
       if (!response.ok) throw new Error('Failed to create invitation');
 
       const data = await response.json();
+      if (typeof data.ownerCredential !== 'string') {
+        throw new Error('The server did not return the invitation owner credential');
+      }
+      try {
+        await bindOwnerPush(data.invitation.id, data.ownerCredential, pushSubscription);
+      } catch (pushError) {
+        console.warn('Unable to bind owner push subscription:', pushError);
+      }
       setInvitation(data.invitation);
       connectSocket(data.invitation.id);
       setShowEnvelope(false);
@@ -65,7 +81,7 @@ export default function Page1Invitation() {
 
   const handleAccept = () => {
     setCurrentStep(2);
-    navigate('/invite/:id/step/2', { replace: true });
+    navigate(`/invite/${invitation.id}/step/2`, { replace: true });
   };
 
   const handleDecline = () => {

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing, Dimensions, PanResponder, LayoutChangeEvent } from 'react-native';
-import LinearGradient from 'expo-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -24,7 +24,7 @@ export default function RunawayButton({ text, onPress, style, color = '#EF4444',
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [hoverCount, setHoverCount] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
-  const buttonRef = useRef<View>(null);
+  const buttonRef = useRef<TouchableOpacity>(null);
   const containerRef = useRef<View>(null);
   const panResponder = useRef(
     PanResponder.create({
@@ -90,7 +90,7 @@ export default function RunawayButton({ text, onPress, style, color = '#EF4444',
           style={styles.touchable}
         >
           <LinearGradient
-            colors=[color, `${color}DD`]
+            colors={[color, `${color}DD`]}
             style={styles.gradient}
           >
             <View style={styles.content}>

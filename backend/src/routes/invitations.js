@@ -3,10 +3,14 @@ import { body, validationResult } from 'express-validator';
 import {
   createInvitation,
   getInvitationById,
-  updateInvitation,
-  getInvitations
+  updateInvitation
 } from '../db/database.js';
 import { sendPushNotification } from '../services/pushService.js';
+import {
+  createOwnerCredential,
+  hashOwnerCredential,
+  publicInvitation
+} from '../services/ownerCredentials.js';
 
 const router = express.Router();
 
@@ -30,6 +34,7 @@ router.post('/',
   async (req, res) => {
     try {
       const { senderName, recipientName, message, locations } = req.body;
+      const ownerCredential = createOwnerCredential();
 
       const invitation = await createInvitation({
         senderName,
@@ -37,15 +42,14 @@ router.post('/',
         message: message || 'Хочу пригласить тебя на свидание! ❤️',
         locations: locations || [],
         currentStep: 1,
-        responses: {}
+        responses: {},
+        ownerCredentialHash: hashOwnerCredential(ownerCredential)
       });
-
-      const io = req.app.get('io');
-      io.emit('invitation:created', invitation);
 
       res.status(201).json({
         success: true,
-        invitation,
+        invitation: publicInvitation(invitation),
+        ownerCredential,
         shareUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/invite/${invitation.id}`
       });
     } catch (error) {
@@ -62,7 +66,7 @@ router.get('/:id', async (req, res) => {
     if (!invitation) {
       return res.status(404).json({ error: 'Invitation not found' });
     }
-    res.json({ success: true, invitation });
+    res.json({ success: true, invitation: publicInvitation(invitation) });
   } catch (error) {
     console.error('Error fetching invitation:', error);
     res.status(500).json({ error: 'Failed to fetch invitation' });
@@ -90,14 +94,14 @@ router.patch('/:id',
       }
 
       const io = req.app.get('io');
-      io.to(`invitation:${req.params.id}`).emit('invitation:updated', invitation);
+      io.to(`invitation:${req.params.id}`).emit('invitation:updated', publicInvitation(invitation));
 
       // If completed (step 4), send push notification
       if (step === 4 && responses?.dateTime && responses?.location) {
         await sendPushNotification(invitation, responses);
       }
 
-      res.json({ success: true, invitation });
+      res.json({ success: true, invitation: publicInvitation(invitation) });
     } catch (error) {
       console.error('Error updating invitation:', error);
       res.status(500).json({ error: 'Failed to update invitation' });
@@ -108,34 +112,27 @@ router.patch('/:id',
 // Decline invitation (for the runaway button tracking)
 router.post('/:id/decline', async (req, res) => {
   try {
-    const invitation = await updateInvitation(req.params.id, {
-      status: 'declined',
-      currentStep: 1,
-      'responses.declinedAt': new Date().toISOString()
-    });
-
-    if (!invitation) {
+    const currentInvitation = await getInvitationById(req.params.id);
+    if (!currentInvitation) {
       return res.status(404).json({ error: 'Invitation not found' });
     }
 
-    const io = req.app.get('io');
-    io.to(`invitation:${req.params.id}`).emit('invitation:declined', invitation);
+    const invitation = await updateInvitation(req.params.id, {
+      status: 'declined',
+      currentStep: 1,
+      responses: {
+        ...(currentInvitation.responses || {}),
+        declinedAt: new Date().toISOString()
+      }
+    });
 
-    res.json({ success: true, invitation });
+    const io = req.app.get('io');
+    io.to(`invitation:${req.params.id}`).emit('invitation:declined', publicInvitation(invitation));
+
+    res.json({ success: true, invitation: publicInvitation(invitation) });
   } catch (error) {
     console.error('Error declining invitation:', error);
     res.status(500).json({ error: 'Failed to decline invitation' });
-  }
-});
-
-// Get all invitations (admin)
-router.get('/', async (req, res) => {
-  try {
-    const invitations = await getInvitations();
-    res.json({ success: true, invitations });
-  } catch (error) {
-    console.error('Error fetching invitations:', error);
-    res.status(500).json({ error: 'Failed to fetch invitations' });
   }
 });
 

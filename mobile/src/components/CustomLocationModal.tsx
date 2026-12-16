@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, TextInput, Modal, Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, Keyboard } from 'react-native';
-import LinearGradient from 'expo-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 
@@ -76,8 +76,6 @@ export default function CustomLocationModal({ isOpen, onClose, onSubmit, initial
     inputRef.current?.focus();
   };
 
-  if (!isOpen && fadeAnim._value === 0) return null;
-
   return (
     <Modal
       visible={isOpen}
@@ -122,7 +120,7 @@ export default function CustomLocationModal({ isOpen, onClose, onSubmit, initial
                   placeholder="Например: Ресторан на крыше О2, Тверская 18"
                   placeholderTextColor={Colors.textMuted}
                   autoCapitalize="words"
-                  autoCompleteType="address"
+                  autoComplete="street-address"
                   onFocus={() => setShowSuggestions(true)}
                   onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
                   maxLength={200}

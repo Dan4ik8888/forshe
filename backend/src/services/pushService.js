@@ -1,20 +1,28 @@
 import webpush from 'web-push';
-import { getSubscriptions, removeSubscription } from '../db/database.js';
+import { getSubscriptions, removeOwnerSubscription } from '../db/database.js';
+import { getVapidConfiguration } from './vapidConfig.js';
 
-if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+const vapidConfiguration = getVapidConfiguration();
+if (vapidConfiguration) {
   webpush.setVapidDetails(
     'mailto:romantic-date@example.com',
-    process.env.VAPID_PUBLIC_KEY,
-    process.env.VAPID_PRIVATE_KEY
+    vapidConfiguration.publicKey,
+    vapidConfiguration.privateKey
   );
 }
 
-export async function sendPushNotification(invitation, responses) {
-  const subscriptions = await getSubscriptions();
+export function selectOwnerSubscription(subscriptions, invitationId) {
+  return subscriptions.find(subscription => subscription.invitationId === invitationId) || null;
+}
 
-  // In a real app, you'd match subscriptions to the sender/recipient
-  // For now, send to all subscriptions
-  const payload = JSON.stringify({
+export async function sendPushNotification(invitation, responses) {
+  const subscription = selectOwnerSubscription(await getSubscriptions(), invitation.id);
+  if (!subscription) {
+    console.info(`No owner push subscription for invitation ${invitation.id}`);
+    return { successful: 0, failed: 0 };
+  }
+
+  const payload = {
     title: '💕 Приглашение принято!',
     body: `${invitation.recipientName} согласилась на свидание! Подробности внутри.`,
     icon: '/icons/icon-192.png',
@@ -34,55 +42,44 @@ export async function sendPushNotification(invitation, responses) {
     requireInteraction: true,
     vibrate: [200, 100, 200, 100, 200],
     timestamp: Date.now()
-  });
+  };
 
-  const results = await Promise.allSettled(
-    subscriptions.map(async (sub) => {
-      try {
-        await webpush.sendNotification(sub, payload);
-        return { success: true, endpoint: sub.endpoint };
-      } catch (error) {
-        if (error.statusCode === 410 || error.statusCode === 404) {
-          await removeSubscription(sub.endpoint);
+  try {
+    if (subscription.type === 'expo') {
+      const response = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          to: subscription.token,
+          sound: 'default',
+          title: payload.title,
+          body: payload.body,
+          data: payload.data,
+          priority: 'high',
+          channelId: 'default'
+        })
+      });
+      const result = await response.json();
+      const ticket = Array.isArray(result.data) ? result.data[0] : result.data;
+      if (!response.ok || ticket?.status !== 'ok') {
+        if (ticket?.details?.error === 'DeviceNotRegistered') {
+          await removeOwnerSubscription(invitation.id);
         }
-        return { success: false, endpoint: sub.endpoint, error: error.message };
+        throw new Error(ticket?.message || `Expo push request failed with status ${response.status}`);
       }
-    })
-  );
+    } else {
+      await webpush.sendNotification(subscription, JSON.stringify(payload));
+    }
 
-  const successful = results.filter(r => r.status === 'fulfilled' && r.value.success).length;
-  const failed = results.length - successful;
-
-  console.log(`📱 Push notifications sent: ${successful} success, ${failed} failed`);
-  return { successful, failed };
-}
-
-export async function sendCustomNotification(userId, notification) {
-  const subscriptions = await getSubscriptions();
-  const userSubscriptions = subscriptions.filter(s => s.userId === userId);
-
-  const payload = JSON.stringify({
-    ...notification,
-    icon: notification.icon || '/icons/icon-192.png',
-    badge: notification.badge || '/icons/badge-72.png',
-    timestamp: Date.now()
-  });
-
-  const results = await Promise.allSettled(
-    userSubscriptions.map(async (sub) => {
-      try {
-        await webpush.sendNotification(sub, payload);
-        return { success: true };
-      } catch (error) {
-        if (error.statusCode === 410 || error.statusCode === 404) {
-          await removeSubscription(sub.endpoint);
-        }
-        return { success: false, error: error.message };
-      }
-    })
-  );
-
-  return results;
+    console.log(`📱 Owner push sent for invitation ${invitation.id}`);
+    return { successful: 1, failed: 0 };
+  } catch (error) {
+    if (subscription.type === 'web' && (error.statusCode === 410 || error.statusCode === 404)) {
+      await removeOwnerSubscription(invitation.id);
+    }
+    console.error(`Owner push failed for invitation ${invitation.id}:`, error.message);
+    return { successful: 0, failed: 1 };
+  }
 }
 
 export async function generateVapidKeys() {

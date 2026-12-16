@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, Text, Stars, sparkles } from '@react-three/drei';
+import { Html, Text, Stars } from '@react-three/drei';
 import { Heart, Sparkles, Calendar, MapPin, Clock, CheckCircle2, ArrowRight, Music } from 'lucide-react';
 import { useInvitationStore } from '../stores/invitationStore';
 import CelebrationScene from '../components/CelebrationScene';
@@ -12,7 +12,6 @@ export default function Page4Celebration() {
   const { invitation, responses, setCurrentStep } = useInvitationStore();
   const [animationPhase, setAnimationPhase] = useState('intro'); // intro, main, finale
   const [showDetails, setShowDetails] = useState(false);
-  const [notificationSent, setNotificationSent] = useState(false);
   const canvasRef = useRef(null);
 
   const formatDate = (dateTime) => {
@@ -31,35 +30,6 @@ export default function Page4Celebration() {
       minute: '2-digit',
     });
   };
-
-  // Trigger notification on mount
-  useEffect(() => {
-    const sendNotification = async () => {
-      try {
-        await fetch('/api/notifications/test', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: '💕 Приглашение принято!',
-            body: `${invitation?.recipientName || 'Она'} согласилась на свидание! ${formatDate(responses.dateTime)} в ${formatTime(responses.dateTime)}`,
-            data: {
-              invitationId: invitation?.id,
-              type: 'invitation_accepted',
-              dateTime: responses.dateTime,
-              location: responses.location,
-            },
-          }),
-        });
-        setNotificationSent(true);
-      } catch (error) {
-        console.error('Failed to send notification:', error);
-      }
-    };
-
-    // Delay to let animation start
-    const timer = setTimeout(sendNotification, 1500);
-    return () => clearTimeout(timer);
-  }, [invitation, responses]);
 
   // Animation phase progression
   useEffect(() => {
@@ -112,7 +82,6 @@ export default function Page4Celebration() {
         invitation={invitation}
         responses={responses}
         showDetails={showDetails}
-        notificationSent={notificationSent}
         formatDate={formatDate}
         formatTime={formatTime}
         onRestart={() => {

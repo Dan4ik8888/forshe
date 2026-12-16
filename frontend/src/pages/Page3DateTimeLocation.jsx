@@ -63,7 +63,7 @@ export default function Page3DateTimeLocation() {
     if (invitation) {
       await updateInvitationStep(invitation.id, 4, responses);
     }
-    navigate('/invite/:id/step/4', { replace: true });
+    navigate(`/invite/${invitation.id}/step/4`, { replace: true });
   };
 
   // Format date for display

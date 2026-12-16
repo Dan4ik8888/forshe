@@ -129,7 +129,7 @@ export default function ChecklistItem({
                   Добавлено тобой
                 </motion.span>
               )}
-            </motion>
+            </motion.div>
 
             {/* Actions for custom items */}
             {isCustom && (

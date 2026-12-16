@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, StyleSheet, Animated, Easing, Dimensions } from 'react-native';
-import LinearGradient from 'expo-linear-gradient';
+import { View, Text, StyleSheet, Animated, Easing, Dimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 

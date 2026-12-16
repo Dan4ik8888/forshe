@@ -60,7 +60,7 @@ export default function StepIndicator({ currentStep, totalSteps = 4 }) {
               transition={{ delay: index * 0.1 + 0.05, originX: 0 }}
               style={{ transformOrigin: 'left center' }}
             />
-          ))
+          )}
 
           {/* Step label on mobile */}
           <motion.span

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="adaptGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#FFEDA8;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#FC89AC;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <circle cx="512" cy="512" r="480" fill="url(#adaptGrad)"/>
+  <path d="M512 350 C420 350 350 420 350 512 C350 570 390 610 440 640 C470 660 512 700 512 700 C512 700 554 660 584 640 C634 610 674 570 674 512 C674 420 604 350 512 350 Z" fill="#FFFFFF" opacity="0.95"/>
+</svg>

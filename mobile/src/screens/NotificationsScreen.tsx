@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, SafeAreaView, FlatList, Animated, Easing } from 'react-native';
-import LinearGradient from 'expo-linear-gradient';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 
@@ -34,7 +34,7 @@ const getNotificationIcon = (type: string) => {
 };
 
 export default function NotificationsScreen() {
-  const { notifications, markNotificationRead, addNotification } = useInvitationStore();
+  const { notifications, markNotificationRead } = useInvitationStore();
   const [animations, setAnimations] = React.useState<Animated.Value[]>([]);
 
   useEffect(() => {
