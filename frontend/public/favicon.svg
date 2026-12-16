@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="heartGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#FFEDA8;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#FC89AC;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#9FE2BF;stop-opacity:1" />
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background circle with gradient -->
+  <circle cx="50" cy="50" r="48" fill="url(#heartGradient)" opacity="0.2"/>
+
+  <!-- Main heart shape -->
+  <path d="M50 30
+           C35 30 25 40 25 55
+           C25 65 35 70 50 85
+           C65 70 75 65 75 55
+           C75 40 65 30 50 30 Z"
+        fill="url(#heartGradient)"
+        filter="url(#glow)"
+        stroke="#FC89AC"
+        stroke-width="2"/>
+
+  <!-- Inner highlight -->
+  <path d="M45 38
+           C38 38 32 45 32 52
+           C32 56 38 59 44 65
+           C48 68 50 72 50 72
+           C50 72 52 68 56 65
+           C62 59 68 56 68 52
+           C68 45 62 38 55 38 Z"
+        fill="#FFFFFF"
+        opacity="0.3"/>
+
+  <!-- Sparkle -->
+  <circle cx="35" cy="40" r="3" fill="#FFFFFF" opacity="0.8">
+    <animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite"/>
+  </circle>
+</svg>
