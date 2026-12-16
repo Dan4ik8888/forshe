@@ -1,0 +1,20 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# SSL certificates
+ssl/
+*.pem
+*.key
+*.crt
+
+# Logs
+*.log
+
+# Docker
+.docker/
+
+# Backups
+backups/
+*.tar.gz
