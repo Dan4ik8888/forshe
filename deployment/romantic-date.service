@@ -1,0 +1,38 @@
+[Unit]
+Description=Romantic Date Invitation System
+Documentation=https://github.com/your-repo/romantic-date
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/romantic-date
+ExecStart=/usr/bin/docker compose -f deployment/docker-compose.yml up -d
+ExecStop=/usr/bin/docker compose -f deployment/docker-compose.yml down
+TimeoutStartSec=120
+TimeoutStopSec=60
+
+# Restart policy
+Restart=on-failure
+RestartSec=10
+
+# Resource limits
+MemoryLimit=2G
+CPUQuota=200%
+
+# Security
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/romantic-date/data /opt/romantic-date/logs
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=romantic-date
+
+[Install]
+WantedBy=multi-user.target
